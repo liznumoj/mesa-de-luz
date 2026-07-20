@@ -15,6 +15,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://unpkg.com/@pdf-lib/fontkit/dist/fontkit.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   :root{
     --top:#ffffff; --panel:#f5f6f7; --border:#dfe1e5;
@@ -205,6 +207,7 @@
 
   <button class="tbtn compact" id="btnUndo" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button>
   <button class="tbtn compact" id="btnForms" style="display:none" title="Rellenar formulario"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Formulario</button>
+  <button class="tbtn compact" id="btnXlsx" title="Exportar tabla a Excel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16"/><path d="M6.5 13.5l3 3M9.5 13.5l-3 3"/></svg>Excel</button>
 
   <span class="spacer"></span>
   <button class="tbtn compact" id="btnAdd" title="Agregar otro PDF"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -247,9 +250,14 @@
   <aside class="props" id="propsPanel">
     <h4>Tipografía</h4>
     <select id="pFont">
-      <option value="helv">Helvetica · Arial</option>
-      <option value="times">Times · serif</option>
-      <option value="cour">Courier · mono</option>
+      <optgroup label="Estándar · sin internet">
+        <option value="helv">Helvetica · Arial</option>
+        <option value="times">Times · serif</option>
+        <option value="cour">Courier · mono</option>
+      </optgroup>
+      <optgroup label="Google Fonts · necesita internet" id="googleFontsGroup"></optgroup>
+      <optgroup label="Mis tipografías" id="customFontsGroup" style="display:none"></optgroup>
+      <option value="__upload__">＋ Subir tipografía (.ttf/.otf)…</option>
     </select>
     <div class="style-toggles">
       <button class="stog" id="pBold"><b>N</b></button>
@@ -307,6 +315,7 @@
 <div id="formsModal"><div class="card" id="formsCard"></div></div>
 <input type="file" id="fileInput" accept="application/pdf" multiple>
 <input type="file" id="imgInput" accept="image/png,image/jpeg">
+<input type="file" id="fontUpload" accept=".ttf,.otf,font/ttf,font/otf">
 <div id="toast"></div>
 
 <script>
@@ -336,7 +345,8 @@ function download(bytes,name){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 
-/* ===== Sistema de fuentes (las 12 estándar de PDF) ===== */
+/* ===== Sistema de fuentes ===== */
+/* Las 3 familias estándar (12 variantes) vienen integradas en cualquier PDF sin pesar el archivo. */
 const FONT_CSS={helv:"Helvetica, Arial, sans-serif",times:"'Times New Roman', Times, serif",cour:"'Courier New', Courier, monospace"};
 const STD={
   helv:{ nn:StandardFonts.Helvetica, bn:StandardFonts.HelveticaBold, ni:StandardFonts.HelveticaOblique, bi:StandardFonts.HelveticaBoldOblique },
@@ -344,7 +354,24 @@ const STD={
   cour:{ nn:StandardFonts.Courier, bn:StandardFonts.CourierBold, ni:StandardFonts.CourierOblique, bi:StandardFonts.CourierBoldOblique },
 };
 const FAM_LABEL={helv:"Helvetica",times:"Times",cour:"Courier"};
+const GENERIC_CSS={sans:"sans-serif",serif:"serif",mono:"monospace",hand:"cursive"};
+
+/* Catálogo curado de Google Fonts: se descargan e incrustan solo cuando se usan (requieren internet la primera vez). */
+const GOOGLE_FONTS=[
+  {id:"Roboto",cat:"sans"},{id:"Open Sans",cat:"sans"},{id:"Lato",cat:"sans"},
+  {id:"Montserrat",cat:"sans"},{id:"Poppins",cat:"sans"},{id:"Inter",cat:"sans"},{id:"Nunito",cat:"sans"},
+  {id:"Merriweather",cat:"serif"},{id:"Playfair Display",cat:"serif"},{id:"EB Garamond",cat:"serif"},{id:"Lora",cat:"serif"},
+  {id:"Roboto Mono",cat:"mono"},{id:"Courier Prime",cat:"mono"},
+  {id:"Dancing Script",cat:"hand"},{id:"Caveat",cat:"hand"},
+];
+GOOGLE_FONTS.forEach(f=>{FONT_CSS["g:"+f.id]=`"${f.id}", ${GENERIC_CSS[f.cat]}`;});
+const customFonts={}; // nombre -> {bytes:ArrayBuffer}
+const loadedFontCss=new Set();
+let pFontPrevValue="helv";
+
 function fontKey(fam,bold,italic){return (bold?"b":"n")+(italic?"i":"n");}
+
+/* Auto-detección al tocar una línea: siempre usa una de las 3 fuentes estándar (funciona sin internet). */
 function detectFont(rawName,styleFam){
   const n=(rawName||"").toLowerCase();
   let fam="helv";
@@ -356,17 +383,89 @@ function detectFont(rawName,styleFam){
   const italic=/italic|oblique/.test(n);
   return{fam,bold,italic};
 }
+/* Sugerencia de una Google Font más parecida al nombre real de la fuente del documento (informativa, no automática). */
+const BRAND_TO_GOOGLE={
+  calibri:"Nunito",verdana:"Open Sans",tahoma:"Open Sans",segoe:"Open Sans",
+  georgia:"Lora",cambria:"Merriweather",garamond:"EB Garamond",
+  montserrat:"Montserrat",poppins:"Poppins","open sans":"Open Sans",lato:"Lato",roboto:"Roboto",
+  consolas:"Roboto Mono",menlo:"Roboto Mono","century gothic":"Poppins",futura:"Poppins",trebuchet:"Nunito",
+};
+function suggestGoogle(rawName){
+  const n=(rawName||"").toLowerCase();
+  for(const k in BRAND_TO_GOOGLE)if(n.includes(k))return BRAND_TO_GOOGLE[k];
+  return null;
+}
+
 function currentFontState(){
   return{fam:$("#pFont").value,bold:$("#pBold").classList.contains("on"),italic:$("#pItalic").classList.contains("on")};
 }
 function setFontState(f){
-  $("#pFont").value=f.fam;
+  if([...$("#pFont").options].some(o=>o.value===f.fam)){$("#pFont").value=f.fam;pFontPrevValue=f.fam;}
   $("#pBold").classList.toggle("on",!!f.bold);
   $("#pItalic").classList.toggle("on",!!f.italic);
 }
 $("#pBold").addEventListener("click",()=>{$("#pBold").classList.toggle("on");refreshInlineFont();});
 $("#pItalic").addEventListener("click",()=>{$("#pItalic").classList.toggle("on");refreshInlineFont();});
-$("#pFont").addEventListener("change",refreshInlineFont);
+
+/* Poblar el menú de Google Fonts */
+(function buildFontMenu(){
+  const grp=$("#googleFontsGroup");
+  for(const f of GOOGLE_FONTS){
+    const o=document.createElement("option");o.value="g:"+f.id;o.textContent=f.id;grp.appendChild(o);
+  }
+})();
+
+$("#pFont").addEventListener("change",()=>{
+  const v=$("#pFont").value;
+  if(v==="__upload__"){
+    $("#pFont").value=pFontPrevValue;
+    $("#fontUpload").click();
+    return;
+  }
+  pFontPrevValue=v;
+  if(v.startsWith("g:"))ensureGoogleFontCss(v.slice(2));
+  refreshInlineFont();
+});
+
+/* Carga el CSS @font-face de una Google Font para poder previsualizarla en pantalla (canvas + editor inline) */
+function ensureGoogleFontCss(family){
+  if(loadedFontCss.has(family))return;
+  loadedFontCss.add(family);
+  const link=document.createElement("link");
+  link.rel="stylesheet";
+  link.href=`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:ital,wght@0,400;0,700;1,400;1,700&display=swap`;
+  link.onerror=()=>toast(`No pude cargar "${family}" (revisa tu conexión)`);
+  document.head.appendChild(link);
+  setTimeout(()=>{
+    Promise.all([
+      document.fonts.load(`400 16px "${family}"`),
+      document.fonts.load(`700 16px "${family}"`),
+      document.fonts.load(`italic 16px "${family}"`),
+    ]).then(()=>drawOverlay()).catch(()=>{});
+  },350);
+}
+
+/* Subir tipografía propia (.ttf/.otf) — útil para una fuente de marca */
+$("#fontUpload").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const buf=await f.arrayBuffer();
+    const name=f.name.replace(/\.(ttf|otf)$/i,"").replace(/[^a-zA-Z0-9_\- ]/g,"").slice(0,40)||"Personalizada";
+    customFonts[name]={bytes:buf};
+    FONT_CSS["custom:"+name]=`"${name}", sans-serif`;
+    const blobUrl=URL.createObjectURL(new Blob([buf],{type:"font/ttf"}));
+    const style=document.createElement("style");
+    style.textContent=`@font-face{font-family:"${name}";src:url(${blobUrl});}`;
+    document.head.appendChild(style);
+    const grp=$("#customFontsGroup");grp.style.display="block";
+    const o=document.createElement("option");o.value="custom:"+name;o.textContent=name+" (tuya)";grp.appendChild(o);
+    $("#pFont").value="custom:"+name;pFontPrevValue="custom:"+name;
+    document.fonts.load(`16px "${name}"`).then(()=>drawOverlay()).catch(()=>{});
+    refreshInlineFont();
+    toast(`"${name}" agregada — ya puedes usarla`);
+  }catch(err){console.error(err);toast("No pude leer ese archivo de tipografía");}
+  $("#fontUpload").value="";
+});
 
 /* ================= Carga ================= */
 $("#btnAdd").addEventListener("click",()=>$("#fileInput").click());
@@ -542,25 +641,37 @@ async function extractLines(page){
       if(it.width===undefined||it.width===null||isNaN(it.width))it.width=it.str.length*h*0.5;
       const key=Math.round(y/3)*3;
       const st=tc.styles?.[it.fontName]||{};
-      (rows[key]=rows[key]||[]).push({x,y,h,w:it.width,str:it.str,fn:st.fontFamily?st.fontFamily:"",raw:(st.fontFamily||"")+" "+(it.fontName||""),rawName:it.fontName,styleFam:st.fontFamily});
+      (rows[key]=rows[key]||[]).push({x,y,h,w:it.width,str:it.str,rawName:it.fontName,styleFam:st.fontFamily});
     }
     for(const k in rows){
       const items=rows[k].sort((a,b)=>a.x-b.x);
-      let text="",lastEnd=null;
+      // Cortar en segmentos: un gap grande entre elementos = nueva columna (línea editable aparte),
+      // no solo un espacio de palabra. Así "2   DESCRIPCIÓN   1.00   16.99" queda en celdas separadas.
+      let segments=[],cur=null,lastEnd=null;
       for(const it of items){
-        if(lastEnd!==null&&it.x-lastEnd>it.h*0.4)text+=" ";
-        text+=it.str;lastEnd=it.x+it.w;
+        const gap=lastEnd===null?0:(it.x-lastEnd);
+        const columnGap=it.h*1.6; // umbral: mayor que esto = nueva columna
+        if(cur===null||gap>columnGap){
+          if(cur)segments.push(cur);
+          cur={x0:it.x,x1:it.x+it.w,y:it.y,h:it.h,text:it.str,first:it};
+        }else{
+          if(gap>it.h*0.25)cur.text+=" ";
+          cur.text+=it.str;
+          cur.x1=Math.max(cur.x1,it.x+it.w);
+          cur.h=Math.max(cur.h,it.h);
+        }
+        lastEnd=it.x+it.w;
       }
-      const x0=items[0].x,x1=Math.max(...items.map(i=>i.x+i.w));
-      const h=Math.max(...items.map(i=>i.h)),y=items[0].y;
-      // nombre real de la fuente si pdf.js lo expone
-      let rawName=items[0].rawName||"";
-      try{
-        const fobj=page.commonObjs.has(rawName)?page.commonObjs.get(rawName):null;
-        if(fobj&&fobj.name)rawName=fobj.name;
-      }catch(e){}
-      const det=detectFont(rawName,items[0].styleFam);
-      state.textLines.push({id:"L"+k+"_"+x0.toFixed(0),x0,x1,y,h,text,det,rawName});
+      if(cur)segments.push(cur);
+      for(const seg of segments){
+        let rawName=seg.first.rawName||"";
+        try{
+          const fobj=page.commonObjs.has(rawName)?page.commonObjs.get(rawName):null;
+          if(fobj&&fobj.name)rawName=fobj.name;
+        }catch(e){}
+        const det=detectFont(rawName,seg.first.styleFam);
+        state.textLines.push({id:"L"+k+"_"+seg.x0.toFixed(0),x0:seg.x0,x1:seg.x1,y:seg.y,h:seg.h,text:seg.text,det,rawName});
+      }
     }
   }catch(e){console.warn("sin capa de texto",e);}
 }
@@ -748,7 +859,7 @@ overlay.addEventListener("pointerdown",e=>{
   const uid=state.pages[state.cur].uid;
 
   if(state.tool==="editText"){
-    const L=state.textLines.find(L=>px>=L.x0-2&&px<=L.x1+2&&py>=L.y-L.h*0.35&&py<=L.y+L.h*1.05);
+    const L=state.textLines.find(L=>px>=L.x0-4&&px<=L.x1+4&&py>=L.y-L.h*0.5&&py<=L.y+L.h*1.15);
     if(L)openLineEditor(L);
     return;
   }
@@ -853,7 +964,10 @@ function openLineEditor(L){
     const det=existing?{fam:existing.fam,bold:existing.bold,italic:existing.italic}:L.det;
     setFontState(det);
     const chip=$("#autoChip");
-    $("#autoChipTxt").textContent=`Fuente detectada: ${FAM_LABEL[det.fam]}${det.bold?" Bold":""}${det.italic?" Italic":""} · ${Math.round(L.h)}pt`+(L.rawName&&!/^g_/.test(L.rawName)?` (orig.: ${L.rawName.replace(/^[A-Z]{6}\+/,"")})`:"");
+    let msg=`Fuente detectada: ${FAM_LABEL[det.fam]}${det.bold?" Bold":""}${det.italic?" Italic":""} · ${Math.round(L.h)}pt`+(L.rawName&&!/^g_/.test(L.rawName)?` (orig.: ${L.rawName.replace(/^[A-Z]{6}\+/,"")})`:"");
+    const gsug=suggestGoogle(L.rawName);
+    if(gsug)msg+=` — se parece a "${gsug}", elígela en el menú de arriba para mayor fidelidad`;
+    $("#autoChipTxt").textContent=msg;
     chip.style.display="flex";
   }
   const sc=state.viewport.scale/dpr;
@@ -1030,8 +1144,10 @@ $("#stage").addEventListener("wheel",e=>{
 
 async function buildPdf(entries){
   const out=await PDFDocument.create();
+  if(window.fontkit)out.registerFontkit(window.fontkit);
   const fonts={};
   for(const fam in STD){fonts[fam]={};for(const k in STD[fam])fonts[fam][k]=await out.embedFont(STD[fam][k]);}
+  const extraFontCache={}; // fuentes Google/propias incrustadas, cacheadas para esta exportación
   const libs={};
   for(const s of state.sources)
     if(entries.some(p=>!p.blank&&p.srcId===s.id))
@@ -1049,21 +1165,51 @@ async function buildPdf(entries){
       pg.setRotation(degrees(total));
       out.addPage(pg);
     }
-    for(const a of (state.ann[entry.uid]||[]))await exportAnn(out,pg,a,fonts,total,imgCache);
+    for(const a of (state.ann[entry.uid]||[]))await exportAnn(out,pg,a,fonts,extraFontCache,total,imgCache);
   }
   return await out.save();
 }
-function pickFont(fonts,a){
-  const fam=a.fam||"helv";
-  return fonts[fam][fontKey(fam,a.bold,a.italic)]||fonts[fam].nn;
+/* Resuelve el archivo real (woff2) de una Google Font desde su propio CSS oficial */
+async function resolveGoogleFontUrl(family,weight,italic){
+  const css=await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:ital,wght@${italic?1:0},${weight}&display=swap`).then(r=>r.text());
+  const urls=[...css.matchAll(/url\(([^)]+)\)/g)].map(m=>m[1].replace(/['"]/g,""));
+  if(!urls.length)throw new Error("No encontré el archivo de la tipografía en Google Fonts");
+  return urls[urls.length-1];
 }
-async function exportAnn(out,pg,a,fonts,rot,imgCache){
+/* Obtiene (e incrusta) la fuente correcta para una anotación: estándar, Google Font o subida propia */
+async function getFontForExport(out,a,fonts,cache){
+  const fam=a.fam||"helv";
+  if(fam==="helv"||fam==="times"||fam==="cour")return fonts[fam][fontKey(fam,a.bold,a.italic)]||fonts[fam].nn;
+  const cacheKey=fam+"|"+(a.bold?1:0)+"|"+(a.italic?1:0);
+  if(cache[cacheKey])return cache[cacheKey];
+  try{
+    if(!window.fontkit)throw new Error("El módulo de tipografías no cargó");
+    let bytes;
+    if(fam.startsWith("g:")){
+      const family=fam.slice(2);
+      const url=await resolveGoogleFontUrl(family,a.bold?700:400,!!a.italic);
+      bytes=await fetch(url).then(r=>r.arrayBuffer());
+    }else if(fam.startsWith("custom:")){
+      const rec=customFonts[fam.slice(7)];
+      if(!rec)throw new Error("No encontré esa tipografía subida");
+      bytes=rec.bytes;
+    }else throw new Error("Tipografía no reconocida");
+    const embedded=await out.embedFont(bytes,{subset:true});
+    cache[cacheKey]=embedded;
+    return embedded;
+  }catch(e){
+    console.error("No se pudo incrustar la tipografía elegida, usando Helvetica",e);
+    toast(`No pude cargar "${fam.replace(/^g:|custom:/,"")}" — usé Helvetica como respaldo`);
+    return fonts.helv[fontKey("helv",a.bold,a.italic)];
+  }
+}
+async function exportAnn(out,pg,a,fonts,extraFontCache,rot,imgCache){
   const col=hexRgb(a.color||"#1b1f27");
   if(a.type==="replace"){
     pg.drawRectangle({x:a.rx,y:a.ry,width:a.rw,height:a.rh,color:hexRgb(a.bg||"#ffffff")});
-    if(a.text)pg.drawText(a.text,{x:a.x,y:a.y,size:a.size,font:pickFont(fonts,a),color:col,rotate:degrees(rot)});
+    if(a.text)pg.drawText(a.text,{x:a.x,y:a.y,size:a.size,font:await getFontForExport(out,a,fonts,extraFontCache),color:col,rotate:degrees(rot)});
   }else if(a.type==="text"){
-    const font=pickFont(fonts,a);
+    const font=await getFontForExport(out,a,fonts,extraFontCache);
     a.text.split("\n").forEach((ln,i)=>{
       pg.drawText(ln,{x:a.x,y:a.y-i*a.size*1.22,size:a.size,font,color:col,rotate:degrees(rot)});
     });
@@ -1108,6 +1254,98 @@ async function exportAnn(out,pg,a,fonts,rot,imgCache){
 }
 
 /* ================= Formularios ================= */
+/* ================= Exportar tabla a Excel ================= */
+/* Reconstruye filas y columnas a partir del texto real del PDF (no de las anotaciones agregadas en el editor). */
+async function extractTableGrid(page){
+  const tc=await page.getTextContent();
+  const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>{
+    const h=Math.hypot(it.transform[2],it.transform[3])||10;
+    let w=it.width;if(w===undefined||w===null||isNaN(w))w=it.str.length*h*0.5;
+    return{x:it.transform[4],y:it.transform[5],h,w,str:it.str};
+  });
+  if(!items.length)return[];
+  const hs=items.map(i=>i.h).sort((a,b)=>a-b);
+  const medianH=hs[Math.floor(hs.length/2)]||10;
+
+  // 1) Agrupar en filas por altura Y
+  const rowsMap={};
+  for(const it of items){
+    const key=Math.round(it.y/3)*3;
+    (rowsMap[key]=rowsMap[key]||[]).push(it);
+  }
+  const rowKeys=Object.keys(rowsMap).map(Number).sort((a,b)=>b-a); // de arriba hacia abajo
+
+  // 2) Dentro de cada fila, cortar en celdas por espacios grandes (columnas)
+  const rowsSegments=rowKeys.map(k=>{
+    const its=rowsMap[k].sort((a,b)=>a.x-b.x);
+    let segs=[],cur=null,lastEnd=null;
+    const colGap=medianH*1.6;
+    for(const it of its){
+      const gap=lastEnd===null?0:(it.x-lastEnd);
+      if(cur===null||gap>colGap){if(cur)segs.push(cur);cur={x0:it.x,x1:it.x+it.w,text:it.str};}
+      else{if(gap>it.h*0.25)cur.text+=" ";cur.text+=it.str;cur.x1=Math.max(cur.x1,it.x+it.w);}
+      lastEnd=it.x+it.w;
+    }
+    if(cur)segs.push(cur);
+    return segs;
+  });
+
+  // 3) Agrupar las posiciones X de todas las celdas en "columnas" consistentes para toda la página
+  const allX=[];rowsSegments.forEach(segs=>segs.forEach(s=>allX.push(s.x0)));
+  allX.sort((a,b)=>a-b);
+  const clusters=[];
+  const clusterGap=medianH*1.4;
+  for(const x of allX){
+    if(!clusters.length||x-clusters[clusters.length-1].max>clusterGap)clusters.push({min:x,max:x,vals:[x]});
+    else{const c=clusters[clusters.length-1];c.max=x;c.vals.push(x);}
+  }
+  const centroids=clusters.map(c=>c.vals.reduce((a,b)=>a+b,0)/c.vals.length);
+  function colIndex(x){
+    let best=0,bd=Infinity;
+    centroids.forEach((c,i)=>{const d=Math.abs(x-c);if(d<bd){bd=d;best=i;}});
+    return best;
+  }
+  // 4) Construir la grilla final
+  return rowsSegments.map(segs=>{
+    const row=new Array(centroids.length).fill("");
+    segs.forEach(s=>{const ci=colIndex(s.x0);row[ci]=row[ci]?row[ci]+" "+s.text:s.text;});
+    return row;
+  });
+}
+
+let xlsxTipShown=false;
+$("#btnXlsx").addEventListener("click",exportToExcel);
+async function exportToExcel(){
+  if(!state.pages.length){toast("Abre un PDF primero");return;}
+  if(!window.XLSX){toast("El módulo de Excel no cargó — revisa tu conexión e intenta de nuevo");return;}
+  if(!xlsxTipShown&&state.checked.size===0){
+    xlsxTipShown=true;
+    toast("Exportando la página actual. Tip: marca varias miniaturas (clic derecho o mantener presionado) para exportar más de una.");
+    await new Promise(r=>setTimeout(r,1600));
+  }
+  const idxs=targets().filter(i=>!state.pages[i].blank);
+  if(!idxs.length){toast("Selecciona al menos una página con contenido");return;}
+  toast("Extrayendo tabla…");
+  try{
+    const wb=XLSX.utils.book_new();
+    let any=false;
+    for(const i of idxs){
+      const entry=state.pages[i];
+      const page=await srcOf(entry.srcId).pdfjs.getPage(entry.pageIndex+1);
+      const grid=await extractTableGrid(page);
+      if(grid.length){
+        any=true;
+        const ws=XLSX.utils.aoa_to_sheet(grid);
+        XLSX.utils.book_append_sheet(wb,ws,`Página ${i+1}`.slice(0,31));
+      }
+    }
+    if(!any){toast("No encontré texto extraíble — ¿es un PDF escaneado (foto)?");return;}
+    const base=state.sources[0]?state.sources[0].name.replace(/\.pdf$/i,""):"documento";
+    XLSX.writeFile(wb,base+"-tabla.xlsx");
+    toast("Excel exportado ✓ — revisa que las columnas coincidan");
+  }catch(e){console.error(e);toast("Error al exportar: "+e.message);}
+}
+
 async function checkForms(){
   let any=false;
   for(const s of state.sources){
