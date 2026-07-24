@@ -110,6 +110,11 @@
   }
   .autochip .dot{width:7px;height:7px;border-radius:50%;background:#2fa661;flex-shrink:0}
   .hintbox{background:#fff;border:1px solid var(--border);border-radius:9px;padding:10px 11px;color:var(--muted);line-height:1.55;font-size:11.5px;margin-top:12px}
+  .hintbox.warn{background:#fff8ec;border-color:#f0d29a;color:#8a5a12}
+  .hintbox.warn b{color:#7a3b12}
+  .hintbox.danger{background:#fdeceb;border-color:#eab3ad;color:#8a2b20}
+  .hintbox.danger b{color:#7a1f16}
+  .tbtn.tool[data-tool="redact"].active{background:#fdeceb;color:var(--red)}
   .checkline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink);margin-top:9px;cursor:pointer}
   .checkline input{width:15px;height:15px;accent-color:var(--blue)}
 
@@ -146,10 +151,10 @@
   .empty .cta{background:var(--blue);color:#fff;border:none;border-radius:9px;padding:11px 20px;font-weight:600;font-size:13px;cursor:pointer}
 
   /* ============ Modal formularios ============ */
-  #formsModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
-  #formsModal .card{background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:82vh;overflow-y:auto;padding:24px}
-  #formsModal h3{font-size:15px;margin-bottom:6px}
-  #formsModal .hint{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+  #formsModal,#ocrModal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+  #formsModal .card,#ocrModal .card{background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:82vh;overflow-y:auto;padding:24px}
+  #formsModal h3,#ocrModal h3{font-size:15px;margin-bottom:6px}
+  #formsModal .hint,#ocrModal .hint{font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5}
   .field{margin-bottom:12px}
   .field label{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px}
   .field input[type=text],.field select{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:'Inter'}
@@ -182,9 +187,10 @@
   <div class="grp">
     <span class="grp-label">Editar</span>
     <button class="tbtn tool active" data-tool="select" title="Seleccionar (V)"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></svg>Seleccionar</button>
-    <button class="tbtn tool" data-tool="editText" title="Editar texto del documento (E)"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16L16 6l2 2L8 18l-3 1z"/></svg>Editar texto</button>
+    <button class="tbtn tool" data-tool="editText" title="Reemplaza el texto — intenta eliminarlo de verdad, con aviso si no se puede (E)"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16L16 6l2 2L8 18l-3 1z"/></svg>Editar texto</button>
     <button class="tbtn tool" data-tool="addText" title="Agregar texto (T)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Agregar texto</button>
-    <button class="tbtn tool" data-tool="erase" title="Borrar contenido"><svg viewBox="0 0 24 24"><path d="M4 16l8-8 6 6-6 6H8z"/><path d="M4 20h16"/></svg>Borrar</button>
+    <button class="tbtn tool" data-tool="erase" title="Cubre visualmente — no elimina el contenido original"><svg viewBox="0 0 24 24"><path d="M4 16l8-8 6 6-6 6H8z"/><path d="M4 20h16"/></svg>Cubrir</button>
+    <button class="tbtn tool" data-tool="redact" title="Elimina el contenido de verdad — permanente al guardar" style="color:var(--red)"><svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="6" rx="1"/><path d="M4 6l16 12M20 6L4 18"/></svg>Redactar</button>
   </div>
   <div class="sep"></div>
 
@@ -206,8 +212,10 @@
   <div class="sep"></div>
 
   <button class="tbtn compact" id="btnUndo" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/></svg></button>
+  <button class="tbtn compact" id="btnRedo" title="Rehacer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a6 6 0 000 12h3"/></svg></button>
   <button class="tbtn compact" id="btnForms" style="display:none" title="Rellenar formulario"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Formulario</button>
   <button class="tbtn compact" id="btnXlsx" title="Exportar tabla a Excel"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16"/><path d="M6.5 13.5l3 3M9.5 13.5l-3 3"/></svg>Excel</button>
+  <button class="tbtn compact" id="btnOcr" title="Reconocer texto en páginas escaneadas (OCR)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h6M7 12h10M7 15h8"/><circle cx="18" cy="7" r="2.3" fill="currentColor" stroke="none"/></svg>OCR</button>
 
   <span class="spacer"></span>
   <button class="tbtn compact" id="btnAdd" title="Agregar otro PDF"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -313,6 +321,36 @@
 </div>
 
 <div id="formsModal"><div class="card" id="formsCard"></div></div>
+<div id="ocrModal"><div class="card" id="ocrCard">
+  <h3>Reconocer texto (OCR)</h3>
+  <p class="hint">Convierte páginas escaneadas (fotos, sin texto seleccionable) en páginas con texto buscable y copiable. Corre en tu navegador — no se sube nada a internet. La precisión es menor que un servicio de pago; funciona mejor con escaneos claros y derechos.</p>
+  <div class="field">
+    <label>Idioma del documento</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:4px"><input type="checkbox" id="ocrLangEs" checked> Español</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="ocrLangEn"> Inglés</label>
+  </div>
+  <div class="field">
+    <label>¿Qué páginas?</label>
+    <select id="ocrScope">
+      <option value="current">Solo la página actual</option>
+      <option value="checked">Páginas marcadas en el panel izquierdo</option>
+      <option value="all">Todo el documento</option>
+    </select>
+  </div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);margin-top:4px">
+    <input type="checkbox" id="ocrForce"> Aplicar también en páginas que ya tienen texto
+  </label>
+  <div id="ocrProgressWrap" style="display:none;margin-top:14px">
+    <div id="ocrProgressLabel" style="font-size:12.5px;color:var(--muted);margin-bottom:6px">Preparando…</div>
+    <div style="background:#eee;border-radius:6px;overflow:hidden;height:10px">
+      <div id="ocrProgressFill" style="background:var(--blue);height:100%;width:0%;transition:width .2s"></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:16px">
+    <button class="tbtn compact blue" id="ocrStart">Iniciar reconocimiento</button>
+    <button class="tbtn compact" id="ocrCancel" style="border:1px solid var(--border)">Cerrar</button>
+  </div>
+</div></div>
 <input type="file" id="fileInput" accept="application/pdf" multiple>
 <input type="file" id="imgInput" accept="image/png,image/jpeg">
 <input type="file" id="fontUpload" accept=".ttf,.otf,font/ttf,font/otf">
@@ -325,7 +363,7 @@ if(!window.pdfjsLib||!window.PDFLib){
   throw new Error("CDN no disponible");
 }
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-const {PDFDocument,StandardFonts,rgb,degrees}=PDFLib;
+const {PDFDocument,StandardFonts,rgb,degrees,PDFName,PDFNumber,decodePDFRawStream}=PDFLib;
 
 /* ================= Estado ================= */
 const state={
@@ -334,6 +372,134 @@ const state={
   zoom:1,savedSig:null,
 };
 let uidC=0,annC=0;
+
+/* ================= Historial real (deshacer/rehacer) =================
+   Patrón Command: cada operación reversible es {label, do(), undo()}.
+   Una sola pila para todo el documento (no por página), con límite de pasos. */
+const history=(function(){
+  const LIMIT=100;
+  let past=[],future=[];
+  function push(cmd){
+    cmd.do();
+    past.push(cmd);
+    if(past.length>LIMIT)past.shift();
+    future=[];
+    updateHistoryUI();
+  }
+  function undo(){
+    if(!past.length)return;
+    const cmd=past.pop();
+    cmd.undo();
+    future.push(cmd);
+    updateHistoryUI();
+  }
+  function redo(){
+    if(!future.length)return;
+    const cmd=future.pop();
+    cmd.do();
+    past.push(cmd);
+    updateHistoryUI();
+  }
+  return{push,undo,redo,canUndo:()=>past.length>0,canRedo:()=>future.length>0};
+})();
+function updateHistoryUI(){
+  const u=$("#btnUndo"),r=$("#btnRedo");
+  if(u){u.style.opacity=history.canUndo()?"1":".35";u.style.pointerEvents=history.canUndo()?"auto":"none";}
+  if(r){r.style.opacity=history.canRedo()?"1":".35";r.style.pointerEvents=history.canRedo()?"auto":"none";}
+}
+/* Copia solo los campos de posición/tamaño relevantes según el tipo (para comandos de mover/redimensionar) */
+function capturePos(a){
+  if(a.type==="draw")return{points:a.points.map(p=>p.slice())};
+  if(a.type==="rect"||a.type==="shape"||a.type==="mark")return{p1:a.p1.slice(),p2:a.p2.slice()};
+  if(a.type==="image")return{x:a.x,y:a.y,w:a.w,h:a.h};
+  const o={x:a.x,y:a.y};
+  if(a.type==="replace"){o.rx=a.rx;o.ry=a.ry;}
+  return o;
+}
+function cmdAddAnnotation(uid,ann){
+  return{label:"Agregar objeto",
+    do(){(state.ann[uid]=state.ann[uid]||[]).push(ann);if(state.pages[state.cur]?.uid===uid)drawOverlay();},
+    undo(){
+      const arr=state.ann[uid]||[];const i=arr.indexOf(ann);if(i>-1)arr.splice(i,1);
+      if(state.selected===ann){state.selected=null;updateSelUI();}
+      if(state.pages[state.cur]?.uid===uid)drawOverlay();
+    }};
+}
+function cmdEditAnnotation(ann,changes){
+  const before={};for(const k in changes)before[k]=ann[k];
+  return{label:"Editar objeto",
+    do(){Object.assign(ann,changes);drawOverlay();},
+    undo(){Object.assign(ann,before);drawOverlay();}};
+}
+function cmdMoveAnnotation(ann,before,after){
+  return{label:"Mover/redimensionar objeto",
+    do(){Object.assign(ann,after);drawOverlay();},
+    undo(){Object.assign(ann,before);drawOverlay();}};
+}
+function cmdDeleteAnnotation(uid,ann,index){
+  return{label:"Eliminar objeto",
+    do(){
+      const arr=state.ann[uid]||[];const i=arr.indexOf(ann);if(i>-1)arr.splice(i,1);
+      if(state.selected===ann){state.selected=null;updateSelUI();}
+      drawOverlay();
+    },
+    undo(){
+      const arr=state.ann[uid]=state.ann[uid]||[];
+      arr.splice(Math.min(index,arr.length),0,ann);
+      drawOverlay();
+    }};
+}
+function cmdRotatePages(indices){
+  const idx=indices.slice();
+  return{label:"Rotar página(s)",
+    do(){idx.forEach(i=>{if(state.pages[i])state.pages[i].rot=(state.pages[i].rot+90)%360;});renderThumbs();renderPage();},
+    undo(){idx.forEach(i=>{if(state.pages[i])state.pages[i].rot=(state.pages[i].rot+270)%360;});renderThumbs();renderPage();}};
+}
+function cmdDeletePages(indices){
+  const removed=indices.slice().sort((a,b)=>a-b).map(i=>({
+    index:i,page:state.pages[i],
+    anns:state.ann[state.pages[i].uid]?state.ann[state.pages[i].uid].slice():undefined
+  }));
+  const prevCur=state.cur,prevChecked=new Set(state.checked);
+  return{label:"Eliminar página(s)",
+    do(){
+      const remSet=new Set(indices);
+      state.pages=state.pages.filter((p,i)=>!remSet.has(i));
+      state.checked.clear();
+      state.cur=Math.min(state.cur,state.pages.length-1);
+      renderThumbs();renderPage();
+    },
+    undo(){
+      for(const r of removed){
+        state.pages.splice(r.index,0,r.page);
+        if(r.anns)state.ann[r.page.uid]=r.anns;
+      }
+      state.cur=prevCur;state.checked=new Set(prevChecked);
+      renderThumbs();renderPage();
+    }};
+}
+function cmdReorderPages(beforeArr,afterArr,beforeCur,afterCur){
+  return{label:"Reordenar página(s)",
+    do(){state.pages=afterArr.slice();state.cur=afterCur;renderThumbs();renderPage();},
+    undo(){state.pages=beforeArr.slice();state.cur=beforeCur;renderThumbs();renderPage();}};
+}
+function cmdDuplicatePage(atIndex,copy,anns,prevCur){
+  return{label:"Duplicar página",
+    do(){state.pages.splice(atIndex,0,copy);state.ann[copy.uid]=anns;state.cur=atIndex;renderThumbs();renderPage();},
+    undo(){
+      const i=state.pages.indexOf(copy);if(i>-1)state.pages.splice(i,1);
+      delete state.ann[copy.uid];state.cur=prevCur;
+      renderThumbs();renderPage();
+    }};
+}
+function cmdInsertBlankPage(atIndex,page,prevCur){
+  return{label:"Insertar página en blanco",
+    do(){state.pages.splice(atIndex,0,page);state.cur=atIndex;renderThumbs();renderPage();},
+    undo(){
+      const i=state.pages.indexOf(page);if(i>-1)state.pages.splice(i,1);
+      state.cur=prevCur;renderThumbs();renderPage();
+    }};
+}
 const dpr=Math.min(window.devicePixelRatio||1,2);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(t._o);t._o=setTimeout(()=>t.classList.remove("show"),2600);}
@@ -533,31 +699,33 @@ function targets(){
   const idx=state.pages.map((p,i)=>state.checked.has(p.uid)?i:-1).filter(i=>i>=0);
   return idx.length?idx:[state.cur];
 }
-$("#opRot").addEventListener("click",()=>{targets().forEach(i=>state.pages[i].rot=(state.pages[i].rot+90)%360);renderThumbs();renderPage();});
+$("#opRot").addEventListener("click",()=>{history.push(cmdRotatePages(targets()));});
 $("#opDel").addEventListener("click",()=>{
-  const t=new Set(targets());
-  if(state.pages.length-t.size<1){toast("No puedes eliminar todas las páginas");return;}
-  state.pages=state.pages.filter((p,i)=>!t.has(i));
-  state.checked.clear();state.cur=Math.min(state.cur,state.pages.length-1);
-  renderThumbs();renderPage();toast("Página(s) eliminada(s)");
+  const t=targets();
+  if(state.pages.length-t.length<1){toast("No puedes eliminar todas las páginas");return;}
+  history.push(cmdDeletePages(t));
+  toast("Página(s) eliminada(s)");
 });
 $("#opUp").addEventListener("click",()=>moveP(-1));
 $("#opDown").addEventListener("click",()=>moveP(1));
 function moveP(dir){
+  const beforeArr=state.pages.slice(),beforeCur=state.cur;
+  const pagesCopy=state.pages.slice();
+  let cur=state.cur;
   const t=targets(),tset=new Set(t);
   for(const i of (dir<0?t:t.slice().reverse())){
     const j=i+dir;
-    if(j<0||j>=state.pages.length||tset.has(j))continue;
-    [state.pages[i],state.pages[j]]=[state.pages[j],state.pages[i]];
-    if(state.cur===i)state.cur=j;else if(state.cur===j)state.cur=i;
+    if(j<0||j>=pagesCopy.length||tset.has(j))continue;
+    [pagesCopy[i],pagesCopy[j]]=[pagesCopy[j],pagesCopy[i]];
+    if(cur===i)cur=j;else if(cur===j)cur=i;
   }
-  renderThumbs();renderPage();
+  if(beforeArr.map(p=>p.uid).join()===pagesCopy.map(p=>p.uid).join())return; // sin cambios posibles (tope del documento)
+  history.push(cmdReorderPages(beforeArr,pagesCopy,beforeCur,cur));
 }
 $("#opBlank").addEventListener("click",()=>{
-  const ref=state.pages[state.cur];
-  let w=612,h=792;
-  state.pages.splice(state.cur+1,0,{uid:"p"+(uidC++),blank:true,w,h,rot:0});
-  state.cur++;renderThumbs();renderPage();toast("Página en blanco insertada");
+  const page={uid:"p"+(uidC++),blank:true,w:612,h:792,rot:0};
+  history.push(cmdInsertBlankPage(state.cur+1,page,state.cur));
+  toast("Página en blanco insertada");
 });
 $("#opDup").addEventListener("click",()=>{
   const src=state.pages[state.cur];
@@ -568,14 +736,26 @@ $("#opDup").addEventListener("click",()=>{
     if(c.type==="image"){const im=new Image();im.src=c.dataUrl;c.imgEl=im;}
     return c;
   });
-  state.pages.splice(state.cur+1,0,copy);
-  state.ann[copy.uid]=anns;
-  state.cur++;renderThumbs();renderPage();toast("Página duplicada");
+  history.push(cmdDuplicatePage(state.cur+1,copy,anns,state.cur));
+  toast("Página duplicada");
 });
 $("#opExtract").addEventListener("click",async()=>{
+  const t=targets().map(i=>state.pages[i]);
+  const redactCount=countRedactions(t);
+  if(redactCount>0){
+    const ok=confirm(`Este extracto tiene ${redactCount} elemento(s) marcados para redacción permanente.\n\nAl generarlo, ese contenido se eliminará realmente y no podrá deshacerse después.\n\n¿Continuar?`);
+    if(!ok)return;
+  }
   toast("Generando…");
-  download(await buildPdf(targets().map(i=>state.pages[i])),"extracto.pdf");
-  toast("Extracto descargado ✓");
+  const{bytes,failures,visualOnlyFallbacks}=await buildPdf(t);
+  download(bytes,"extracto.pdf");
+  if(failures.length){
+    toast(`Extracto descargado, pero ${failures.length} redacción(es) no se pudieron verificar`);
+    reportRedactionFailures(failures);
+  }else{
+    toast("Extracto descargado ✓");
+  }
+  if(visualOnlyFallbacks&&visualOnlyFallbacks.length)reportVisualOnlyFallbacks(visualOnlyFallbacks);
 });
 $("#opClear").addEventListener("click",()=>{state.checked.clear();renderThumbs();});
 $("#togThumbs").addEventListener("click",()=>$("#thumbsPanel").classList.toggle("open"));
@@ -629,6 +809,29 @@ $("#zPrev").addEventListener("click",()=>{if(state.cur>0){state.cur--;renderThum
 $("#zNext").addEventListener("click",()=>{if(state.cur<state.pages.length-1){state.cur++;renderThumbs();renderPage();}});
 
 /* ===== Detección de líneas + fuente ===== */
+/* Corta una fila de texto en "celdas" (columnas). Un espacio normal entre palabras mide
+   ~0.25-0.3× la altura del texto; cualquier salto notablemente mayor a eso suele ser un
+   separador de columna (tabla, o pares etiqueta/valor tipo "CLIENTE   FECHA:"). */
+function segmentRowByColumns(items){
+  const localThresh=Math.max(items[0].h*1.0, 3);
+  let segs=[],cur=null,lastEnd=null;
+  for(const it of items){
+    const gap=lastEnd===null?0:(it.x-lastEnd);
+    if(cur===null||gap>localThresh){
+      if(cur)segs.push(cur);
+      cur={x0:it.x,x1:it.x+it.w,y:it.y,h:it.h,text:it.str,first:it};
+    }else{
+      if(gap>it.h*0.22)cur.text+=" ";
+      cur.text+=it.str;
+      cur.x1=Math.max(cur.x1,it.x+it.w);
+      cur.h=Math.max(cur.h,it.h);
+    }
+    lastEnd=it.x+it.w;
+  }
+  if(cur)segs.push(cur);
+  return segs;
+}
+
 async function extractLines(page){
   state.textLines=[];
   try{
@@ -645,24 +848,7 @@ async function extractLines(page){
     }
     for(const k in rows){
       const items=rows[k].sort((a,b)=>a.x-b.x);
-      // Cortar en segmentos: un gap grande entre elementos = nueva columna (línea editable aparte),
-      // no solo un espacio de palabra. Así "2   DESCRIPCIÓN   1.00   16.99" queda en celdas separadas.
-      let segments=[],cur=null,lastEnd=null;
-      for(const it of items){
-        const gap=lastEnd===null?0:(it.x-lastEnd);
-        const columnGap=it.h*1.6; // umbral: mayor que esto = nueva columna
-        if(cur===null||gap>columnGap){
-          if(cur)segments.push(cur);
-          cur={x0:it.x,x1:it.x+it.w,y:it.y,h:it.h,text:it.str,first:it};
-        }else{
-          if(gap>it.h*0.25)cur.text+=" ";
-          cur.text+=it.str;
-          cur.x1=Math.max(cur.x1,it.x+it.w);
-          cur.h=Math.max(cur.h,it.h);
-        }
-        lastEnd=it.x+it.w;
-      }
-      if(cur)segments.push(cur);
+      const segments=segmentRowByColumns(items);
       for(const seg of segments){
         let rawName=seg.first.rawName||"";
         try{
@@ -716,6 +902,19 @@ function cssFontFor(a){
 function paintAnn(ctx,a){
   ctx.save();
   const sc=state.viewport.scale;
+  if(a.type==="redact"){
+    const b=annBounds(a);
+    const[x1,y1]=toView(b.x,b.y+b.h),[x2,y2]=toView(b.x+b.w,b.y);
+    const X=Math.min(x1,x2),Y=Math.min(y1,y2),W=Math.abs(x2-x1),H=Math.abs(y2-y1);
+    ctx.fillStyle=a.color||"#111111";
+    ctx.fillRect(X,Y,W,H);
+    ctx.save();ctx.beginPath();ctx.rect(X,Y,W,H);ctx.clip();
+    ctx.strokeStyle="rgba(255,255,255,.18)";ctx.lineWidth=Math.max(1,1*sc);
+    for(let d=-H;d<W+H;d+=8*sc){ctx.beginPath();ctx.moveTo(X+d,Y);ctx.lineTo(X+d-H,Y+H);ctx.stroke();}
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
   if(a.type==="text"||a.type==="replace"){
     if(a.type==="replace"){
       const[x1,y1]=toView(a.rx,a.ry+a.rh),[x2,y2]=toView(a.rx+a.rw,a.ry);
@@ -770,6 +969,7 @@ function paintAnn(ctx,a){
   ctx.restore();
 }
 function annBounds(a){
+  if(a.type==="redact")return{x:a.x0-1.5,y:a.y-a.h*0.3,w:(a.x1-a.x0)+4,h:a.h*1.5};
   if(a.type==="image")return{x:a.x,y:a.y,w:a.w,h:a.h};
   if(a.type==="rect"||a.type==="shape"||a.type==="mark"){
     const x=Math.min(a.p1[0],a.p2[0]),y=Math.min(a.p1[1],a.p2[1]);
@@ -787,22 +987,36 @@ function annBounds(a){
 /* ================= Herramientas ================= */
 const HINTS={
   select:"Toca un objeto agregado para moverlo o eliminarlo. La manija azul redimensiona imágenes y formas.",
-  editText:"Toca cualquier línea del documento (guiones azules). La fuente se detecta sola — mira el chip verde. Borra todo el texto para eliminar la línea.",
+  editText:"<b>Reemplazo de texto.</b> Intento eliminar el texto original de verdad y dejar el nuevo en su lugar. Si para alguna línea puntual no se puede garantizar (según cómo esté construido ese PDF), se avisa al guardar y esa línea queda como reemplazo visual — el original podría permanecer en el archivo solo en ese caso. Toca cualquier línea del documento (guiones azules); la fuente se detecta sola.",
   addText:"Toca donde quieras escribir. Shift+Enter para varias líneas.",
-  erase:"Arrastra sobre lo que quieras borrar; se cubre con el color de fondo real del documento.",
+  erase:"<b>Cubrir (solo visual).</b> Arrastra sobre lo que quieras tapar; se dibuja el color de fondo del documento encima, pero el contenido original puede permanecer debajo. No utilices esta función para ocultar información confidencial.",
+  redact:"<b>Redactar (eliminación real).</b> Toca una línea del documento para marcarla. El contenido se elimina de verdad del archivo al guardar — no es reversible después de guardar. Solo funciona con líneas completas de texto detectadas por el sistema (no fragmentos parciales todavía).",
   highlight:"Arrastra sobre el texto para resaltarlo.",
   underline:"Arrastra a lo largo de la línea de texto para subrayarla.",
   strike:"Arrastra sobre el texto para tacharlo.",
   draw:"Dibujo a mano alzada. Si dibujas tu firma, selecciónala y usa «Guardar como mi firma» para reutilizarla.",
   shape:"Arrastra para trazar la forma. Grosor y relleno en el panel derecho.",
 };
+const WARN_TOOLS=new Set(["erase"]); // funciones que solo cubren, no eliminan contenido real
+const DANGER_TOOLS=new Set(["redact"]); // funciones que sí eliminan contenido real y son irreversibles al guardar
+const warnedThisSession=new Set();
 function activateTool(t){
   state.tool=t;closeInline();state.selected=null;updateSelUI();
   $$(".tool").forEach(x=>x.classList.toggle("active",x.dataset.tool===t));
   $("#btnShapes").classList.toggle("active",t==="shape");
   $("#shapeProps").style.display=t==="shape"?"block":"none";
   $("#ctxHint").innerHTML=HINTS[t]||"";
+  $("#ctxHint").classList.toggle("warn",WARN_TOOLS.has(t));
+  $("#ctxHint").classList.toggle("danger",DANGER_TOOLS.has(t));
   $("#autoChip").style.display="none";
+  if(WARN_TOOLS.has(t)&&!warnedThisSession.has(t)){
+    warnedThisSession.add(t);
+    toast("Cubrir es solo visual: el contenido original puede seguir dentro del archivo. No ocultes información confidencial así.");
+  }
+  if(DANGER_TOOLS.has(t)&&!warnedThisSession.has(t)){
+    warnedThisSession.add(t);
+    toast("Redactar elimina el contenido de verdad. Es permanente una vez que guardes el archivo.");
+  }
   drawOverlay();
 }
 $$(".tool").forEach(b=>b.addEventListener("click",()=>activateTool(b.dataset.tool)));
@@ -841,13 +1055,13 @@ $("#sigInsert").addEventListener("click",()=>{
   const ox=Math.min(...xs),oy=Math.min(...ys);
   const a={id:"a"+(annC++),type:"draw",color:sig.color,size:sig.size,
     points:sig.points.map(p=>[cxp+(p[0]-ox)*k-75,cyp+(p[1]-oy)*k-((Math.max(...ys)-oy)*k)/2])};
-  (state.ann[uid]=state.ann[uid]||[]).push(a);
-  state.selected=a;activateTool("select");state.selected=a;updateSelUI();drawOverlay();
+  history.push(cmdAddAnnotation(uid,a));
+  activateTool("select");state.selected=a;updateSelUI();drawOverlay();
   toast("Firma insertada — arrástrala a su lugar");
 });
 
 /* ================= Interacción principal ================= */
-let live=null,dragging=false,mode=null,dragOff=null;
+let live=null,dragging=false,mode=null,dragOff=null,dragBefore=null;
 
 overlay.addEventListener("pointerdown",e=>{
   if(!state.viewport)return;
@@ -864,13 +1078,24 @@ overlay.addEventListener("pointerdown",e=>{
     return;
   }
   if(state.tool==="addText"){openNewText(cx,cy,px,py,size,color);return;}
+  if(state.tool==="redact"){
+    const L=state.textLines.find(L=>px>=L.x0-4&&px<=L.x1+4&&py>=L.y-L.h*0.5&&py<=L.y+L.h*1.15);
+    if(!L)return;
+    if((state.ann[uid]||[]).some(a=>a.type==="redact"&&a.lineId===L.id)){toast("Esa línea ya está marcada para redactar");return;}
+    const ok=confirm(`¿Marcar este texto para redacción permanente?\n\n"${L.text}"\n\nAl guardar el archivo, este contenido se eliminará realmente (no solo se tapará) y esa acción no podrá deshacerse después de guardar. Antes de guardar sí puedes quitar esta marca.`);
+    if(!ok)return;
+    const ann={id:"a"+(annC++),type:"redact",lineId:L.id,x0:L.x0,x1:L.x1,y:L.y,h:L.h,label:L.text,color:"#111111"};
+    history.push(cmdAddAnnotation(uid,ann));
+    toast("Marcado para redactar — se eliminará al guardar");
+    return;
+  }
 
   if(state.tool==="select"){
     if(state.selected&&["image","rect","shape"].includes(state.selected.type)){
       const b=annBounds(state.selected);
       const[hx,hy]=toView(b.x+b.w,b.y);
       if(Math.abs(cx*dpr-hx)<15*dpr&&Math.abs(cy*dpr-hy)<15*dpr){
-        mode="resize";dragging=true;overlay.setPointerCapture(e.pointerId);return;
+        mode="resize";dragging=true;dragBefore=capturePos(state.selected);overlay.setPointerCapture(e.pointerId);return;
       }
     }
     const anns=(state.ann[uid]||[]);
@@ -880,7 +1105,8 @@ overlay.addEventListener("pointerdown",e=>{
       if(px>=b.x-5&&px<=b.x+b.w+5&&py>=b.y-5&&py<=b.y+b.h+5){hit=anns[i];break;}
     }
     state.selected=hit;updateSelUI();drawOverlay();
-    if(hit){mode="move";dragging=true;dragOff=[px,py];overlay.setPointerCapture(e.pointerId);}
+    // "redact" no se puede mover ni redimensionar: su posición debe coincidir exacto con el texto original
+    if(hit&&hit.type!=="redact"){mode="move";dragging=true;dragOff=[px,py];dragBefore=capturePos(hit);overlay.setPointerCapture(e.pointerId);}
     return;
   }
 
@@ -921,9 +1147,16 @@ overlay.addEventListener("pointerup",()=>{
     const uid=state.pages[state.cur].uid;
     const b=annBounds(live);
     const tooSmall=(live.type!=="draw")&&b.w<2&&b.h<2;
-    if(!tooSmall)(state.ann[uid]=state.ann[uid]||[]).push(live);
+    if(!tooSmall)history.push(cmdAddAnnotation(uid,live));
     live=null;
+  }else if((mode==="move"||mode==="resize")&&state.selected&&dragBefore){
+    const after=capturePos(state.selected);
+    if(JSON.stringify(after)!==JSON.stringify(dragBefore)){
+      Object.assign(state.selected,dragBefore); // volver al punto de partida...
+      history.push(cmdMoveAnnotation(state.selected,dragBefore,after)); // ...y que el comando aplique el final (queda en el historial)
+    }
   }
+  dragBefore=null;
   mode=null;drawOverlay();
 });
 function shiftAnn(a,dx,dy){
@@ -1008,30 +1241,30 @@ function closeInline(commit=true){
   $("#autoChip").style.display="none";
   if(!commit)return;
   const uid=state.pages[state.cur].uid;
-  state.ann[uid]=state.ann[uid]||[];
   const f=currentFontState();
   if(ctx.kind==="line"){
     const L=ctx.L;
     const size=parseInt($("#pSize").value)||Math.round(L.h);
     if(ctx.existing){
       if(val===ctx.existing.text&&size===ctx.existing.size)return;
-      Object.assign(ctx.existing,{text:val,size,fam:f.fam,bold:f.bold,italic:f.italic,color:$("#pColor").value});
+      history.push(cmdEditAnnotation(ctx.existing,{text:val,size,fam:f.fam,bold:f.bold,italic:f.italic,color:$("#pColor").value}));
     }else{
       if(val===L.text)return;
       const bg=sampleBgAt(L.x0-4,L.y+L.h*0.4)||"#ffffff";
-      state.ann[uid].push({
+      const ann={
         id:"a"+(annC++),type:"replace",lineId:L.id,
         rx:L.x0-1.5,ry:L.y-L.h*0.3,rw:(L.x1-L.x0)+4,rh:L.h*1.5,
-        x:L.x0,y:L.y,size,text:val,
+        x:L.x0,y:L.y,size,text:val,originalText:L.text,
         fam:f.fam,bold:f.bold,italic:f.italic,
         color:$("#pColor").value,bg
-      });
+      };
+      history.push(cmdAddAnnotation(uid,ann));
     }
   }else if(ctx.kind==="new"&&val){
-    state.ann[uid].push({id:"a"+(annC++),type:"text",x:ctx.px,y:ctx.py,size:ctx.size,
-      fam:f.fam,bold:f.bold,italic:f.italic,color:ctx.color,text:val});
+    const ann={id:"a"+(annC++),type:"text",x:ctx.px,y:ctx.py,size:ctx.size,
+      fam:f.fam,bold:f.bold,italic:f.italic,color:ctx.color,text:val};
+    history.push(cmdAddAnnotation(uid,ann));
   }
-  drawOverlay();
 }
 inline.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey&&inlineCtx?.kind==="line"){e.preventDefault();closeInline();}
@@ -1058,20 +1291,25 @@ function updateSelUI(){
 $("#pDelete").addEventListener("click",()=>{
   if(!state.selected)return;
   const uid=state.pages[state.cur].uid;
-  state.ann[uid]=(state.ann[uid]||[]).filter(a=>a!==state.selected);
-  state.selected=null;updateSelUI();drawOverlay();
+  const idx=(state.ann[uid]||[]).indexOf(state.selected);
+  history.push(cmdDeleteAnnotation(uid,state.selected,idx));
 });
 $("#pApply").addEventListener("click",()=>{
   const a=state.selected;if(!a)return;
   const f=currentFontState();
+  let changes=null;
   if(a.type==="text"||a.type==="replace"){
-    a.size=parseInt($("#pSize").value)||a.size;
-    a.color=$("#pColor").value;a.fam=f.fam;a.bold=f.bold;a.italic=f.italic;
-  }else if(a.type==="draw"){a.color=$("#pColor").value;a.size=parseInt($("#pSize").value)||a.size;}
-  else if(a.type==="shape"){a.color=$("#pColor").value;a.thick=parseInt($("#pStroke").value)||a.thick;a.fill=$("#pFill").checked;}
-  else if(a.type==="mark"){a.color=$("#pColor").value;}
-  else if(a.type==="rect"&&a.opacity<1){a.color=$("#pColor").value;}
-  drawOverlay();
+    changes={size:parseInt($("#pSize").value)||a.size,color:$("#pColor").value,fam:f.fam,bold:f.bold,italic:f.italic};
+  }else if(a.type==="draw"){
+    changes={color:$("#pColor").value,size:parseInt($("#pSize").value)||a.size};
+  }else if(a.type==="shape"){
+    changes={color:$("#pColor").value,thick:parseInt($("#pStroke").value)||a.thick,fill:$("#pFill").checked};
+  }else if(a.type==="mark"){
+    changes={color:$("#pColor").value};
+  }else if(a.type==="rect"&&a.opacity<1){
+    changes={color:$("#pColor").value};
+  }
+  if(changes)history.push(cmdEditAnnotation(a,changes));
 });
 $("#pSaveSig").addEventListener("click",()=>{
   const a=state.selected;
@@ -1084,18 +1322,14 @@ document.addEventListener("keydown",e=>{
   const typing=document.activeElement===inline||/input|select|textarea/i.test(document.activeElement.tagName);
   if(typing)return;
   if((e.key==="Delete"||e.key==="Backspace")&&state.selected){e.preventDefault();$("#pDelete").click();return;}
-  if(e.ctrlKey&&e.key==="z"){e.preventDefault();$("#btnUndo").click();return;}
+  if(e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==="z"){e.preventDefault();history.undo();return;}
+  if(e.ctrlKey&&(e.key.toLowerCase()==="y"||(e.shiftKey&&e.key.toLowerCase()==="z"))){e.preventDefault();history.redo();return;}
   const map={v:"select",e:"editText",t:"addText",d:"draw",h:"highlight"};
   if(map[e.key.toLowerCase()]&&state.pages.length)activateTool(map[e.key.toLowerCase()]);
 });
-$("#btnUndo").addEventListener("click",()=>{
-  const uid=state.pages[state.cur]?.uid;
-  if(uid&&state.ann[uid]?.length){
-    const last=state.ann[uid].pop();
-    if(state.selected===last)state.selected=null;
-    updateSelUI();drawOverlay();
-  }
-});
+$("#btnUndo").addEventListener("click",()=>history.undo());
+$("#btnRedo").addEventListener("click",()=>history.redo());
+updateHistoryUI();
 
 /* ================= Imágenes ================= */
 $("#btnImage").addEventListener("click",()=>{
@@ -1112,7 +1346,7 @@ $("#imgInput").addEventListener("change",async e=>{
     const[px,py]=toPdf((state.viewport.width/2)/dpr,(state.viewport.height/2)/dpr);
     const uid=state.pages[state.cur].uid;
     const a={id:"a"+(annC++),type:"image",x:px-pw/2,y:py-ph/2,w:pw,h:ph,dataUrl,fmt:f.type,imgEl:img};
-    (state.ann[uid]=state.ann[uid]||[]).push(a);
+    history.push(cmdAddAnnotation(uid,a));
     activateTool("select");state.selected=a;updateSelUI();drawOverlay();
     toast("Imagen insertada — arrástrala para ubicarla");
   };
@@ -1120,18 +1354,130 @@ $("#imgInput").addEventListener("change",async e=>{
   $("#imgInput").value="";
 });
 
+/* ================= Redacción real (elimina, no cubre) =================
+   Técnica validada con un spike previo: decodificar el content stream de la
+   página, ubicar el bloque BT...ET cuyo texto coincide EXACTO con la línea
+   marcada, y eliminarlo por completo del stream (no solo taparlo).
+   Alcance v1: solo bloques de texto completos y aislados. Si el texto está
+   mezclado con otro contenido en el mismo bloque, o el documento usa varios
+   flujos de contenido, o hay coincidencias ambiguas — se rehúsa y avisa,
+   en vez de arriesgarse a un resultado incompleto o incorrecto. */
+function decodePdfLiteralString(raw){
+  let out="";
+  for(let i=0;i<raw.length;i++){
+    const c=raw[i];
+    if(c==="\\"){
+      const n=raw[i+1];
+      if(n==="n"){out+="\n";i++;}
+      else if(n==="r"){out+="\r";i++;}
+      else if(n==="t"){out+="\t";i++;}
+      else if(n==="b"){out+="\b";i++;}
+      else if(n==="f"){out+="\f";i++;}
+      else if(n==="("||n===")"||n==="\\"){out+=n;i++;}
+      else if(/[0-7]/.test(n||"")){
+        let oct=n;i++;
+        for(let k=0;k<2&&/[0-7]/.test(raw[i+1]||"");k++){oct+=raw[i+1];i++;}
+        out+=String.fromCharCode(parseInt(oct,8));
+      }else if(n==="\n"||n==="\r"){i++;}
+      else{out+=n||"";i++;}
+    }else out+=c;
+  }
+  return out;
+}
+function extractTextBlocks(streamText){
+  const blocks=[];
+  const re=/BT([\s\S]*?)ET/g;
+  let m;
+  while((m=re.exec(streamText))){
+    const body=m[1];
+    let text="";
+    const litRe=/\(((?:[^()\\]|\\.)*)\)/g;
+    let lm;
+    while((lm=litRe.exec(body)))text+=decodePdfLiteralString(lm[1]);
+    blocks.push({start:m.index,end:m.index+m[0].length,text:text.replace(/\s+/g," ").trim()});
+  }
+  return blocks;
+}
+/* Busca el bloque BT...ET cuyo texto coincide EXACTO con targetText y lo elimina del content
+   stream de la página ya copiada en `out`. No lanza errores: devuelve {ok, reason}. Reutilizada
+   tanto por "Redactar" (elimina y no pone nada) como por "Editar texto" (elimina y luego se
+   dibuja el texto nuevo encima, con nuestra propia fuente — nunca la original incrustada). */
+async function removeMatchingTextBlock(out,pg,targetText){
+  try{
+    const contentsRef=pg.node.Contents();
+    const isArray=contentsRef&&typeof contentsRef.array==="function";
+    if(isArray&&contentsRef.array().length>1){
+      return{ok:false,reason:"Esta página tiene varios flujos de contenido internos; no soportado todavía."};
+    }
+    const ref=isArray?contentsRef.array()[0]:contentsRef;
+    const streamObj=out.context.lookup(ref);
+    if(!streamObj||!streamObj.contents)return{ok:false,reason:"No encontré un flujo de contenido legible en esta página."};
+    const decoded=decodePDFRawStream(streamObj).decode();
+    const text=new TextDecoder().decode(decoded);
+    const target=(targetText||"").replace(/\s+/g," ").trim();
+    const blocks=extractTextBlocks(text);
+    const matches=blocks.filter(b=>b.text===target);
+    if(matches.length!==1){
+      return{ok:false,reason:matches.length===0
+        ?"No encontré ese texto de forma exacta dentro del archivo interno (puede estar dividido en varias partes)."
+        :"Ese texto aparece más de una vez y no puedo asegurar cuál es la correcta."};
+    }
+    const b=matches[0];
+    const nuevoTexto=text.slice(0,b.start)+text.slice(b.end);
+    const nuevosBytes=new TextEncoder().encode(nuevoTexto);
+    streamObj.dict.delete(PDFName.of("Filter"));
+    streamObj.dict.set(PDFName.of("Length"),PDFNumber.of(nuevosBytes.length));
+    streamObj.contents=nuevosBytes;
+    return{ok:true,reason:null};
+  }catch(e){
+    console.error("Error al quitar bloque de texto:",e);
+    return{ok:false,reason:"Ocurrió un error inesperado ("+e.message+")."};
+  }
+}
+/* Intenta redactar una anotación tipo "redact" sobre la página ya copiada en el documento de salida.
+   Nunca lanza error hacia afuera: si algo no se puede garantizar, lo anota en `failures` y no toca nada. */
+async function applyRedaction(out,pg,ann,failures){
+  const r=await removeMatchingTextBlock(out,pg,ann.label);
+  if(!r.ok)failures.push({label:ann.label,reason:r.reason+" Nada se modificó — usa \"Cubrir\" si solo necesitas taparlo visualmente."});
+}
+
 /* ================= Exportar ================= */
 function outName(){
   const base=state.sources[0]?state.sources[0].name.replace(/\.pdf$/i,""):"documento";
   return base+"-editado.pdf";
 }
+function countRedactions(entries){
+  return entries.reduce((n,p)=>n+((state.ann[p.uid]||[]).filter(a=>a.type==="redact").length),0);
+}
+function reportRedactionFailures(failures){
+  if(!failures.length)return;
+  alert("Atención — no se pudo redactar con seguridad lo siguiente:\n\n"+
+    failures.map(f=>`• "${f.label}"\n  ${f.reason}`).join("\n\n")+
+    "\n\nEse contenido probablemente sigue en el archivo. Puedes intentarlo de nuevo o usar \"Cubrir\" si solo necesitas taparlo visualmente.");
+}
+function reportVisualOnlyFallbacks(list){
+  if(!list.length)return;
+  toast(`${list.length} edición(es) de texto no se pudo confirmar como reemplazo real — quedó como reemplazo visual (el texto original podría seguir en el archivo).`);
+}
 $("#btnExport").addEventListener("click",async()=>{
   if(!state.pages.length)return;
   closeInline();
+  const redactCount=countRedactions(state.pages);
+  if(redactCount>0){
+    const ok=confirm(`Este documento tiene ${redactCount} elemento(s) marcados para redacción permanente.\n\nAl guardar, ese contenido se eliminará realmente del archivo y no podrá deshacerse después de guardar.\n\n¿Continuar y guardar?`);
+    if(!ok)return;
+  }
   toast("Generando PDF…");
   try{
-    download(await buildPdf(state.pages),outName());
-    toast("PDF guardado ✓");
+    const{bytes,failures,visualOnlyFallbacks}=await buildPdf(state.pages);
+    download(bytes,outName());
+    if(failures.length){
+      toast(`PDF guardado, pero ${failures.length} redacción(es) no se pudieron verificar`);
+      reportRedactionFailures(failures);
+    }else{
+      toast("PDF guardado ✓"+(redactCount?" (redacciones verificadas)":""));
+    }
+    if(visualOnlyFallbacks&&visualOnlyFallbacks.length)reportVisualOnlyFallbacks(visualOnlyFallbacks);
   }catch(e){console.error(e);toast("Error: "+e.message);}
 });
 // Zoom con Ctrl + rueda (escritorio)
@@ -1153,6 +1499,10 @@ async function buildPdf(entries){
     if(entries.some(p=>!p.blank&&p.srcId===s.id))
       libs[s.id]=await PDFDocument.load(s.bytes,{ignoreEncryption:true});
   const imgCache={};
+  const failures=[];
+  const redactedPages=[]; // {pageNumber, labels[]} — para la verificación final
+  const realReplacements=[]; // {pageNumber, originalText} — ediciones de texto que sí lograron reemplazo real
+  const visualOnlyFallbacks=[]; // ediciones de texto que no se pudieron garantizar y quedaron solo visuales
   for(const entry of entries){
     let pg,total=0;
     if(entry.blank){
@@ -1165,9 +1515,70 @@ async function buildPdf(entries){
       pg.setRotation(degrees(total));
       out.addPage(pg);
     }
-    for(const a of (state.ann[entry.uid]||[]))await exportAnn(out,pg,a,fonts,extraFontCache,total,imgCache);
+    const anns=state.ann[entry.uid]||[];
+    const redactAnns=anns.filter(a=>a.type==="redact");
+    for(const a of redactAnns)await applyRedaction(out,pg,a,failures);
+    if(redactAnns.length){
+      const okLabels=redactAnns.map(a=>a.label).filter(l=>!failures.some(f=>f.label===l));
+      if(okLabels.length)redactedPages.push({pageNumber:out.getPageCount(),labels:okLabels});
+    }
+    // "Editar texto": intentar reemplazo real (Nivel B) antes de dibujar el texto nuevo.
+    // Si no se puede garantizar para esta línea puntual, no se bloquea nada — se avisa y
+    // queda como reemplazo visual (Nivel A), que es el comportamiento que ya teníamos.
+    const replaceAnns=anns.filter(a=>a.type==="replace"&&a.originalText);
+    for(const a of replaceAnns){
+      const r=await removeMatchingTextBlock(out,pg,a.originalText);
+      if(r.ok){
+        realReplacements.push({pageNumber:out.getPageCount(),originalText:a.originalText});
+      }else{
+        visualOnlyFallbacks.push({label:a.originalText,reason:r.reason});
+      }
+    }
+    for(const a of anns){
+      if(a.type!=="redact")await exportAnn(out,pg,a,fonts,extraFontCache,total,imgCache);
+    }
+    // Capa de OCR: texto real pero invisible (opacidad 0), alineada sobre la imagen escaneada.
+    // No cambia la apariencia — solo hace el documento buscable, seleccionable y copiable.
+    const ocrData=state.ocr&&state.ocr[entry.uid];
+    if(ocrData&&ocrData.words.length){
+      for(const w of ocrData.words){
+        const size=Math.max(4,w.y1-w.y0);
+        try{
+          pg.drawText(w.text,{x:w.x0,y:w.y0,size,font:fonts.helv.nn,color:rgb(0,0,0),opacity:0,rotate:degrees(total)});
+        }catch(e){/* alguna palabra con caracteres no soportados por Helvetica; se omite esa palabra, no la página */}
+      }
+    }
   }
-  return await out.save();
+  const bytes=await out.save();
+
+  // Verificación automática: releer el PDF ya guardado y confirmar que el texto original
+  // (tanto de redacciones como de reemplazos reales) ya no aparece
+  if(redactedPages.length||realReplacements.length){
+    try{
+      const reopened=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+      for(const rp of redactedPages){
+        const p=await reopened.getPage(rp.pageNumber);
+        const tc=await p.getTextContent();
+        const full=tc.items.map(i=>i.str).join(" ");
+        for(const label of rp.labels){
+          if(full.includes(label))failures.push({label,reason:"Verificación final: el texto todavía aparece al extraerlo del PDF ya guardado."});
+        }
+      }
+      const byPage={};
+      for(const rr of realReplacements)(byPage[rr.pageNumber]=byPage[rr.pageNumber]||[]).push(rr.originalText);
+      for(const pageNumber in byPage){
+        const p=await reopened.getPage(Number(pageNumber));
+        const tc=await p.getTextContent();
+        const full=tc.items.map(i=>i.str).join(" ");
+        for(const original of byPage[pageNumber]){
+          if(full.includes(original))visualOnlyFallbacks.push({label:original,reason:"Verificación final: el texto original todavía aparece al extraerlo — se dejó también cubierto visualmente por seguridad."});
+        }
+      }
+    }catch(e){
+      failures.push({label:"(verificación final)",reason:"No pude re-verificar el PDF resultante: "+e.message});
+    }
+  }
+  return{bytes,failures,visualOnlyFallbacks};
 }
 /* Resuelve el archivo real (woff2) de una Google Font desde su propio CSS oficial */
 async function resolveGoogleFontUrl(family,weight,italic){
@@ -1275,19 +1686,10 @@ async function extractTableGrid(page){
   }
   const rowKeys=Object.keys(rowsMap).map(Number).sort((a,b)=>b-a); // de arriba hacia abajo
 
-  // 2) Dentro de cada fila, cortar en celdas por espacios grandes (columnas)
+  // 2) Dentro de cada fila, cortar en celdas (misma lógica adaptativa que "Editar texto")
   const rowsSegments=rowKeys.map(k=>{
     const its=rowsMap[k].sort((a,b)=>a.x-b.x);
-    let segs=[],cur=null,lastEnd=null;
-    const colGap=medianH*1.6;
-    for(const it of its){
-      const gap=lastEnd===null?0:(it.x-lastEnd);
-      if(cur===null||gap>colGap){if(cur)segs.push(cur);cur={x0:it.x,x1:it.x+it.w,text:it.str};}
-      else{if(gap>it.h*0.25)cur.text+=" ";cur.text+=it.str;cur.x1=Math.max(cur.x1,it.x+it.w);}
-      lastEnd=it.x+it.w;
-    }
-    if(cur)segs.push(cur);
-    return segs;
+    return segmentRowByColumns(its);
   });
 
   // 3) Agrupar las posiciones X de todas las celdas en "columnas" consistentes para toda la página
@@ -1392,6 +1794,7 @@ async function buildFormsModal(){
     const btn=document.createElement("button");
     btn.className="tbtn compact blue";btn.style.marginTop="10px";btn.textContent="Aplicar y aplanar";
     btn.addEventListener("click",async()=>{
+      if(!confirm("Después de aplanar, los campos dejarán de ser editables y esta acción NO se puede deshacer con Ctrl+Z. ¿Continuar?"))return;
       try{
         const d=await PDFDocument.load(src.bytes,{ignoreEncryption:true});
         const form=d.getForm();
@@ -1413,6 +1816,187 @@ async function buildFormsModal(){
     card.appendChild(blk);
   }
   $("#formsModal").style.display="flex";
+}
+
+/* ================= OCR (reconocimiento de texto en escaneos) =================
+   Todo corre en el navegador con Tesseract.js (WebAssembly). El motor solo se
+   descarga la primera vez que se usa esta función, no en la carga inicial.
+   Resultado: 1) si es la página que tienes abierta, el texto reconocido se
+   integra de inmediato al mismo sistema de "Editar texto"/"Redactar" para que
+   puedas trabajar con él en la sesión; 2) al exportar, se inserta como una capa
+   de texto invisible (opacidad 0) alineada sobre la imagen — el documento se ve
+   igual, pero queda buscable, seleccionable y copiable en cualquier lector. */
+const OCR_SCALE=2.2; // resolución de rasterizado para el OCR (~160dpi aprox en A4)
+let tesseractLoading=null;
+function ensureTesseractLoaded(){
+  if(window.Tesseract)return Promise.resolve();
+  if(tesseractLoading)return tesseractLoading;
+  tesseractLoading=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload=()=>resolve();
+    s.onerror=()=>reject(new Error("No se pudo cargar el motor de OCR (revisa tu conexión)"));
+    document.head.appendChild(s);
+  });
+  return tesseractLoading;
+}
+async function pageHasText(pageEntry){
+  if(pageEntry.blank)return true;
+  try{
+    const page=await srcOf(pageEntry.srcId).pdfjs.getPage(pageEntry.pageIndex+1);
+    const tc=await page.getTextContent();
+    const chars=tc.items.reduce((n,it)=>n+(it.str||"").trim().length,0);
+    return chars>20;
+  }catch(e){return false;}
+}
+
+$("#btnOcr").addEventListener("click",()=>{
+  if(!state.pages.length){toast("Abre un PDF primero");return;}
+  $("#ocrProgressWrap").style.display="none";
+  $("#ocrStart").disabled=false;$("#ocrStart").style.opacity="1";
+  $("#ocrModal").style.display="flex";
+});
+$("#ocrCancel").addEventListener("click",()=>{$("#ocrModal").style.display="none";});
+$("#ocrModal").addEventListener("click",e=>{if(e.target.id==="ocrModal")$("#ocrModal").style.display="none";});
+
+function ocrTargetIndices(){
+  const scope=$("#ocrScope").value;
+  if(scope==="current")return[state.cur];
+  if(scope==="checked"){
+    const idx=state.pages.map((p,i)=>state.checked.has(p.uid)?i:-1).filter(i=>i>=0);
+    return idx.length?idx:[state.cur];
+  }
+  return state.pages.map((p,i)=>i);
+}
+
+$("#ocrStart").addEventListener("click",async()=>{
+  const langEs=$("#ocrLangEs").checked,langEn=$("#ocrLangEn").checked;
+  if(!langEs&&!langEn){toast("Elige al menos un idioma");return;}
+  const langs=[langEs?"spa":null,langEn?"eng":null].filter(Boolean).join("+");
+  const force=$("#ocrForce").checked;
+  let idxs=ocrTargetIndices().filter(i=>!state.pages[i].blank);
+  if(!idxs.length){toast("No hay páginas válidas para reconocer");return;}
+
+  $("#ocrStart").disabled=true;$("#ocrStart").style.opacity=".5";
+  $("#ocrProgressWrap").style.display="block";
+  $("#ocrProgressLabel").textContent="Cargando el motor de OCR…";
+  $("#ocrProgressFill").style.width="2%";
+
+  try{
+    await ensureTesseractLoaded();
+  }catch(e){
+    toast(e.message);
+    $("#ocrStart").disabled=false;$("#ocrStart").style.opacity="1";
+    return;
+  }
+
+  // Filtrar páginas que ya tienen texto, salvo que se pida forzar
+  if(!force){
+    const withText=[];
+    for(const i of idxs)if(await pageHasText(state.pages[i]))withText.push(i);
+    if(withText.length){
+      idxs=idxs.filter(i=>!withText.includes(i));
+      toast(`${withText.length} página(s) ya tenían texto y se omitieron`);
+    }
+  }
+  if(!idxs.length){
+    toast("No quedan páginas por reconocer");
+    $("#ocrModal").style.display="none";
+    $("#ocrStart").disabled=false;$("#ocrStart").style.opacity="1";
+    return;
+  }
+
+  let worker;
+  try{
+    worker=await Tesseract.createWorker(langs,1,{
+      logger:m=>{
+        if(m.status==="recognizing text"){
+          $("#ocrProgressLabel").textContent=`Reconociendo texto… ${Math.round(m.progress*100)}%`;
+          $("#ocrProgressFill").style.width=Math.round(m.progress*100)+"%";
+        }else if(m.status){
+          $("#ocrProgressLabel").textContent=m.status;
+        }
+      }
+    });
+  }catch(e){
+    console.error(e);
+    toast("No pude iniciar el motor de OCR: "+e.message);
+    $("#ocrStart").disabled=false;$("#ocrStart").style.opacity="1";
+    return;
+  }
+
+  let done=0;
+  for(const i of idxs){
+    $("#ocrProgressLabel").textContent=`Página ${done+1} de ${idxs.length}…`;
+    try{
+      await ocrOnePage(state.pages[i],worker);
+    }catch(e){
+      console.error("OCR falló en una página:",e);
+      toast("El OCR falló en una página — se sigue con las demás");
+    }
+    done++;
+    $("#ocrProgressFill").style.width=Math.round(done/idxs.length*100)+"%";
+  }
+  await worker.terminate();
+
+  $("#ocrModal").style.display="none";
+  $("#ocrStart").disabled=false;$("#ocrStart").style.opacity="1";
+  toast(`OCR listo en ${done} página(s) ✓ — ya puedes editar el texto reconocido o exportar`);
+  renderThumbs();
+  if(idxs.includes(state.cur))renderPage(); // refresca la vista actual con el texto ya editable
+});
+
+/* Rasteriza una página a un canvas propio (independiente del de pantalla) para pasarlo a Tesseract */
+async function rasterizeForOcr(pageEntry){
+  const page=await srcOf(pageEntry.srcId).pdfjs.getPage(pageEntry.pageIndex+1);
+  const rot=((page.rotate||0)+pageEntry.rot)%360;
+  const vp=page.getViewport({scale:OCR_SCALE,rotation:rot});
+  const canvas=document.createElement("canvas");
+  canvas.width=vp.width;canvas.height=vp.height;
+  await page.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
+  return{canvas,vp};
+}
+
+async function ocrOnePage(pageEntry,worker){
+  const{canvas,vp}=await rasterizeForOcr(pageEntry);
+  const{data}=await worker.recognize(canvas);
+  const words=(data.words||[]).filter(w=>w.text&&w.text.trim()&&w.confidence>35);
+  // Convertir cada palabra de píxeles del canvas OCR a puntos PDF, usando el mismo
+  // viewport con el que se rasterizó (igual técnica que ya usamos en todo el editor)
+  const pdfWords=words.map(w=>{
+    const[px0,py0]=vp.convertToPdfPoint(w.bbox.x0,w.bbox.y1); // esquina inferior-izq (PDF y-arriba)
+    const[px1,py1]=vp.convertToPdfPoint(w.bbox.x1,w.bbox.y0); // esquina superior-der
+    return{text:w.text,x0:Math.min(px0,px1),y0:Math.min(py0,py1),x1:Math.max(px0,px1),y1:Math.max(py0,py1)};
+  });
+  state.ocr=state.ocr||{};
+  state.ocr[pageEntry.uid]={words:pdfWords};
+
+  // Si es la página abierta ahora mismo, integrarla de inmediato a "Editar texto"/"Redactar"
+  if(state.pages[state.cur]&&state.pages[state.cur].uid===pageEntry.uid){
+    mergeOcrIntoTextLines(pdfWords);
+  }
+}
+
+/* Agrupa las palabras reconocidas en líneas (misma lógica de columnas que ya usamos)
+   y las mezcla en state.textLines para poder editarlas/redactarlas en la misma sesión. */
+function mergeOcrIntoTextLines(pdfWords){
+  const rows={};
+  for(const w of pdfWords){
+    const h=w.y1-w.y0;
+    const key=Math.round(((w.y0+w.y1)/2)/3)*3;
+    (rows[key]=rows[key]||[]).push({x:w.x0,y:w.y0,h,w:w.x1-w.x0,str:w.text});
+  }
+  const newLines=[];
+  for(const k in rows){
+    const items=rows[k].sort((a,b)=>a.x-b.x);
+    const segments=segmentRowByColumns(items);
+    for(const seg of segments){
+      newLines.push({id:"OCR"+k+"_"+seg.x0.toFixed(0),x0:seg.x0,x1:seg.x1,y:seg.y,h:seg.h,text:seg.text,
+        det:{fam:"helv",bold:false,italic:false},rawName:"OCR"});
+    }
+  }
+  state.textLines=[...state.textLines.filter(L=>!L.id.startsWith("OCR")),...newLines];
+  drawOverlay();
 }
 
 window.addEventListener("resize",()=>{if(state.pages.length)renderPage();});
